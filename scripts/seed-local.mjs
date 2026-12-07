@@ -1,7 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { PGlite } from '@electric-sql/pglite'
+import { pg_trgm } from '@electric-sql/pglite/contrib/pg_trgm'
 
-const db = new PGlite('./local.db')
+const db = new PGlite('./local.db', { extensions: { pg_trgm } })
 
 await db.exec(`
   CREATE TABLE IF NOT EXISTS "CollectionItem" (

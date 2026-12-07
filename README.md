@@ -38,6 +38,20 @@ Every page except sign-in, sign-up and password reset requires an account. Sign 
 
 Collection and wish list items belong to one user. Prices, sales history and catalog data are shared, so one BrickLink lookup serves everyone who owns an item.
 
+## Search by name
+
+Add Item can find minifigs and sets by name. BrickLink's API has no search, so names come from a copy of
+BrickLink's catalog kept in the `CatalogItem` table (items already looked up are searchable too).
+
+To fill or update it, sign in at <https://www.bricklink.com/catalogDownload.asp>, download Minifigures and Sets
+(tab-delimited or XML, with item number, name, category and year), then run:
+
+```bash
+node --env-file=.env.local scripts/load-catalog.mjs ~/Downloads/Minifigures.txt ~/Downloads/Sets.txt
+```
+
+Use `--env-file=.env` for production. Re-running updates names; add `--dry-run` to check a file first.
+
 ## Database changes
 
 Schema changes go through Prisma migrations in `prisma/migrations`. Apply them to the database in `DATABASE_URL` with:

@@ -4,15 +4,10 @@ import { useState, useEffect, useCallback } from 'react'
 import { X, Check, Image as ImageIcon } from 'lucide-react'
 import { CachedItemData, CollectionEntry } from '@/lib/types'
 import { formatItemName, decodeEntities, bricklinkUrl, displayName } from '@/lib/formatName'
+import { useItemSearch, ItemSearchInput, looksLikeId, SEARCH_PLACEHOLDER, type CatalogMatch } from '@/components/ItemSearch'
 import { tagGroups, toggleTag as toggleTagIn } from '@/lib/conditionTags'
 import { ITEM_TYPES, typeLabel, normalizeItemNo } from '@/lib/itemTypes'
 
-const ID_PLACEHOLDER: Record<string, string> = {
-  MINIFIG: 'e.g. SW0038',
-  BIGFIG: 'e.g. SW0071 or 11323pb01c01',
-  SET: 'e.g. 75192',
-  ITEM: 'Any BrickLink no., e.g. 853967',
-}
 
 interface Props {
   open: boolean
@@ -50,6 +45,8 @@ export default function AddItemDrawer({ open, onClose, onAdded, item }: Props) {
   const [previewError, setPreviewError] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
+  const [pickedNo, setPickedNo] = useState('') // ID chosen from the search list, looked up even if it has no digit
+  const search = useItemSearch(itemType, itemNo, pickedNo)
 
   const fetchPreview = useCallback(async () => {
     const no = normalizeItemNo(itemType, itemNo)
@@ -79,15 +76,25 @@ export default function AddItemDrawer({ open, onClose, onAdded, item }: Props) {
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      if (itemNo.trim()) fetchPreview()
+      const text = itemNo.trim()
+      if (text && (looksLikeId(text) || normalizeItemNo(itemType, text) === pickedNo)) fetchPreview()
     }, 600)
     return () => clearTimeout(timer)
-  }, [itemNo, itemType, fetchPreview])
+  }, [itemNo, itemType, fetchPreview, pickedNo])
+
+  function pickMatch(m: CatalogMatch) {
+    const no = normalizeItemNo(itemType, m.itemNo)
+    setPickedNo(no)
+    setItemNo(no)
+    if (!nameEdited) setName(formatItemName(m.name))
+  }
+
 
   function changeType(type: string) {
     setItemType(type)
     // An ID from one type doesn't mean anything for another, so start the lookup over
     setItemNo('')
+    setPickedNo('')
     setPreview(null)
     setPreviewError('')
     if (!nameEdited) setName('')
@@ -110,6 +117,7 @@ export default function AddItemDrawer({ open, onClose, onAdded, item }: Props) {
   }
 
   function reset() {
+    setPickedNo('')
     setItemNo('')
     setItemType('MINIFIG')
     setName('')
@@ -126,6 +134,10 @@ export default function AddItemDrawer({ open, onClose, onAdded, item }: Props) {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
+    if (!looksLikeId(itemNo) && typedId !== pickedNo) {
+      setError('Pick an item from the list, or enter its BrickLink ID.')
+      return
+    }
     setSubmitting(true)
     setError('')
     try {
@@ -209,15 +221,16 @@ export default function AddItemDrawer({ open, onClose, onAdded, item }: Props) {
               </select>
             </div>
             <div className="flex-1">
-              <label className="block text-xs font-medium text-gray-400 mb-1">
-                Item ID
+              <label htmlFor="item-search" className="block text-xs font-medium text-gray-400 mb-1">
+                Search
               </label>
-              <input
-                type="text"
+              <ItemSearchInput
+                id="item-search"
+                search={search}
                 value={itemNo}
-                onChange={(e) => setItemNo(e.target.value)}
-                placeholder={ID_PLACEHOLDER[itemType] ?? ID_PLACEHOLDER.MINIFIG}
-                required
+                onChange={setItemNo}
+                onPick={pickMatch}
+                placeholder={SEARCH_PLACEHOLDER[itemType] ?? SEARCH_PLACEHOLDER.MINIFIG}
                 className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white text-sm placeholder-gray-500 focus:outline-none focus:border-yellow-400"
               />
             </div>
@@ -226,9 +239,14 @@ export default function AddItemDrawer({ open, onClose, onAdded, item }: Props) {
           {/* Preview: always takes the same space so the form doesn't shift while typing */}
           {(() => {
             // Until the lookup for the typed ID finishes (including the debounce pause), show loading
-            const state = !typedId
+            const isName = !!typedId && !looksLikeId(itemNo) && typedId !== pickedNo
+            const state = !typedId || (isName && itemNo.trim().length < 2)
               ? 'empty'
-              : previewLoading
+              : isName
+                ? search.searching
+                  ? 'loading'
+                  : 'name'
+                : previewLoading
                 ? 'loading'
                 : previewMatches
                   ? 'found'
@@ -279,8 +297,12 @@ export default function AddItemDrawer({ open, onClose, onAdded, item }: Props) {
                     </div>
                   ) : state === 'error' ? (
                     <div className="text-sm text-red-400">{previewError}</div>
+                  ) : state === 'name' ? (
+                    <div className="text-sm text-gray-500">
+                      {search.matches.length ? 'Pick a match from the list' : 'No matches by that name. Try the BrickLink ID.'}
+                    </div>
                   ) : (
-                    <div className="text-sm text-gray-500">Enter an item ID to look it up on BrickLink</div>
+                    <div className="text-sm text-gray-500">Search by name or enter a BrickLink ID</div>
                   )}
                 </div>
               </div>

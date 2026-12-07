@@ -222,8 +222,8 @@ export default function CollectionPage() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               onKeyDown={(e) => e.key === 'Escape' && setSearch('')}
-              placeholder="Search ID or name..."
-              aria-label="Search by item ID or name"
+              placeholder="Search"
+              aria-label="Search your collection by name or ID"
               className="w-full bg-gray-900 border border-gray-700 rounded-lg pl-8 pr-8 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-yellow-400 [&::-webkit-search-cancel-button]:hidden"
             />
             {search && (

@@ -3,17 +3,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Plus, Trash2, CheckCircle2, X } from 'lucide-react'
 import { WishlistEntry } from '@/lib/types'
-import { ITEM_TYPES, typeLabel } from '@/lib/itemTypes'
+import { ITEM_TYPES, typeLabel, normalizeItemNo } from '@/lib/itemTypes'
+import { useItemSearch, ItemSearchInput, looksLikeId, SEARCH_PLACEHOLDER, type CatalogMatch } from '@/components/ItemSearch'
 import { formatItemName, decodeEntities, bricklinkUrl, largeImageUrl } from '@/lib/formatName'
 import StatusBadge from '@/components/StatusBadge'
 import ImageLightbox from '@/components/ImageLightbox'
-
-const ID_PLACEHOLDER: Record<string, string> = {
-  MINIFIG: 'e.g. SW0038',
-  BIGFIG: 'e.g. SW0071 or 11323pb01c01',
-  SET: 'e.g. 75192',
-  ITEM: 'Any BrickLink no., e.g. 853967',
-}
 
 function usd(n: number | null | undefined) {
   if (n == null) return '—'
@@ -31,6 +25,8 @@ export default function WishlistPage() {
   // Add form
   const [itemType, setItemType] = useState('MINIFIG')
   const [itemNo, setItemNo] = useState('')
+  const [pickedNo, setPickedNo] = useState('') // ID chosen from the search list
+  const search = useItemSearch(itemType, itemNo, pickedNo)
   const [condition, setCondition] = useState('U')
   const [maxPrice, setMaxPrice] = useState('')
   const [adding, setAdding] = useState(false)
@@ -65,8 +61,25 @@ export default function WishlistPage() {
     fetchItems()
   }, [fetchItems])
 
+  function pickMatch(m: CatalogMatch) {
+    const no = normalizeItemNo(itemType, m.itemNo)
+    setPickedNo(no)
+    setItemNo(no)
+  }
+
+  function changeType(type: string) {
+    setItemType(type)
+    // An ID or name search for one type doesn't carry over to another
+    setItemNo('')
+    setPickedNo('')
+  }
+
   async function handleAdd(e: React.FormEvent) {
     e.preventDefault()
+    if (!looksLikeId(itemNo) && normalizeItemNo(itemType, itemNo) !== pickedNo) {
+      setError('Pick an item from the search list, or enter its BrickLink ID.')
+      return
+    }
     setAdding(true)
     setError('')
     try {
@@ -78,6 +91,7 @@ export default function WishlistPage() {
       const data = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(data.error || `Failed to add (server error ${res.status})`)
       setItemNo('')
+      setPickedNo('')
       setMaxPrice('')
       showToast(`Added ${data.itemNo} to your wish list`)
       await fetchItems()
@@ -121,19 +135,21 @@ export default function WishlistPage() {
       <form onSubmit={handleAdd} className="flex flex-wrap items-end gap-3 mb-4">
         <div>
           <label className="block text-xs font-medium text-gray-400 mb-1">Type</label>
-          <select value={itemType} onChange={(e) => setItemType(e.target.value)} className={inputClass}>
+          <select value={itemType} onChange={(e) => changeType(e.target.value)} className={inputClass}>
             {ITEM_TYPES.map((t) => (
               <option key={t.value} value={t.value}>{t.label}</option>
             ))}
           </select>
         </div>
         <div className="flex-1 min-w-48">
-          <label className="block text-xs font-medium text-gray-400 mb-1">Item ID</label>
-          <input
+          <label htmlFor="wishlist-search" className="block text-xs font-medium text-gray-400 mb-1">Search</label>
+          <ItemSearchInput
+            id="wishlist-search"
+            search={search}
             value={itemNo}
-            onChange={(e) => setItemNo(e.target.value)}
-            placeholder={ID_PLACEHOLDER[itemType]}
-            required
+            onChange={setItemNo}
+            onPick={pickMatch}
+            placeholder={SEARCH_PLACEHOLDER[itemType]}
             className={`w-full ${inputClass}`}
           />
         </div>

@@ -191,3 +191,20 @@ model RateLimit {
 
   @@map("rateLimit")
 }
+
+// --- Catalog search ---
+
+// Names of every BrickLink catalog item, loaded from BrickLink's catalog download files
+// (scripts/load-catalog.mjs) so items can be found by name without calling the API.
+model CatalogItem {
+  bricklinkType String // MINIFIG, SET, PART, GEAR, BOOK
+  itemNo        String // upper-case, as stored on collection rows
+  name          String
+  categoryName  String?
+  year          Int?
+  updatedAt     DateTime @updatedAt
+
+  @@id([bricklinkType, itemNo])
+  // Trigram index: fast "contains" and fuzzy matching on names (needs the pg_trgm extension)
+  @@index([name(ops: raw("gin_trgm_ops"))], type: Gin)
+}
