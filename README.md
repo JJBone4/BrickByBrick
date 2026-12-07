@@ -32,6 +32,26 @@ bun dev
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
+## Accounts
+
+Every page except sign-in, sign-up and password reset requires an account. Sign up at `/sign-up`; the verification link is emailed through Resend, or printed in the `npm run dev` terminal if Resend can't deliver it (no API key, or an address other than your Resend account's).
+
+Collection and wish list items belong to one user. Prices, sales history and catalog data are shared, so one BrickLink lookup serves everyone who owns an item.
+
+## Database changes
+
+Schema changes go through Prisma migrations in `prisma/migrations`. Apply them to the database in `DATABASE_URL` with:
+
+```bash
+npx prisma migrate deploy
+```
+
+On a database that had items before accounts existed, `migrate deploy` stops at the `require_item_owner` migration because those items have no owner yet. Sign up and verify your email, give the items to your account, then run `migrate deploy` again:
+
+```bash
+node scripts/claim-items.mjs you@example.com
+```
+
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.

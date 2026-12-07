@@ -7,8 +7,79 @@ datasource db {
   provider = "postgresql"
 }
 
+// --- Accounts (managed by Better Auth; field names follow its core schema) ---
+
+model User {
+  id              String           @id
+  name            String
+  email           String           @unique
+  emailVerified   Boolean          @default(false)
+  image           String?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  sessions        Session[]
+  accounts        Account[]
+  collectionItems CollectionItem[]
+  wishlistItems   WishlistItem[]
+
+  @@map("user")
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("session")
+}
+
+// One row per sign-in method; email + password logins keep the password hash here
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+  @@map("account")
+}
+
+// Email verification and password reset tokens
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verification")
+}
+
+// --- Collection data (one owner per row; prices and catalog data below are shared by everyone) ---
+
 model CollectionItem {
   id            String    @id @default(cuid())
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   itemNo        String
   itemType      String
   // Custom display name; null = use the name from BrickLink
@@ -23,6 +94,7 @@ model CollectionItem {
   updatedAt     DateTime  @updatedAt
 
   @@index([itemNo, itemType])
+  @@index([userId])
 }
 
 model PriceSnapshot {
@@ -79,11 +151,13 @@ model PriceSale {
 // toward portfolio value; they still get prices and retirement status from the regular refresh.
 model WishlistItem {
   id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   itemNo    String
   itemType  String
   condition String // condition wanted: N or U
   maxPrice  Float? // optional target price to watch for
   createdAt DateTime @default(now())
 
-  @@unique([itemNo, itemType, condition])
+  @@unique([userId, itemNo, itemType, condition])
 }

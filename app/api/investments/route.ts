@@ -1,9 +1,14 @@
 import { prisma } from '@/lib/prisma'
+import { requireUserId } from '@/lib/session'
 
 export const dynamic = 'force-dynamic'
 
 export async function GET() {
+  const userId = await requireUserId()
+  if (userId instanceof Response) return userId
+
   const items = await prisma.collectionItem.findMany({
+    where: { userId },
     select: {
       itemNo: true,
       itemType: true,
@@ -45,7 +50,9 @@ export async function GET() {
   }, 0)
 
   // Build chart data: portfolio value over time from snapshots
+  // Only snapshots for items this user owns
   const allSnapshots = await prisma.priceSnapshot.findMany({
+    where: { itemNo: { in: [...new Set(items.map((i) => i.itemNo))] } },
     orderBy: { capturedAt: 'asc' },
   })
 

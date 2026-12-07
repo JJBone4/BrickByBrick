@@ -71,11 +71,16 @@ export async function ensureFreshPrices(itemNo: string, itemType: string): Promi
   await updateRetirement([{ itemNo, itemType }]) // no-op if checked this week
 }
 
-export async function refreshPrices(): Promise<{ refreshed: number; errors: string[] }> {
+/**
+ * Refresh prices for one user's items, or for everyone's when userId is omitted (the daily cron).
+ * Prices are shared, so a refresh by one user also updates anyone else who owns the same items.
+ */
+export async function refreshPrices(userId?: string): Promise<{ refreshed: number; errors: string[] }> {
+  const where = userId ? { userId } : {}
   // Collection and wish list items both get prices (wish list items never count toward portfolio value)
   const [owned, wanted] = await Promise.all([
-    prisma.collectionItem.findMany({ select: { itemNo: true, itemType: true }, distinct: ['itemNo', 'itemType'] }),
-    prisma.wishlistItem.findMany({ select: { itemNo: true, itemType: true }, distinct: ['itemNo', 'itemType'] }),
+    prisma.collectionItem.findMany({ where, select: { itemNo: true, itemType: true }, distinct: ['itemNo', 'itemType'] }),
+    prisma.wishlistItem.findMany({ where, select: { itemNo: true, itemType: true }, distinct: ['itemNo', 'itemType'] }),
   ])
   const items = [...new Map([...owned, ...wanted].map((i) => [`${i.itemNo}|${i.itemType}`, i])).values()]
 
@@ -93,11 +98,12 @@ export async function refreshPrices(): Promise<{ refreshed: number; errors: stri
   return { refreshed, errors }
 }
 
-export async function needsRefresh(): Promise<boolean> {
+export async function needsRefresh(userId: string): Promise<boolean> {
   const SIX_HOURS = 6 * 60 * 60 * 1000
   const cutoff = new Date(Date.now() - SIX_HOURS)
 
   const items = await prisma.collectionItem.findMany({
+    where: { userId },
     select: { itemNo: true, itemType: true, condition: true },
     distinct: ['itemNo', 'itemType', 'condition'],
   })

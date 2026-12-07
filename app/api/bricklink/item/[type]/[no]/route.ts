@@ -1,4 +1,5 @@
 import { NextRequest } from 'next/server'
+import { requireUserId } from '@/lib/session'
 import { getItem, BricklinkItemType } from '@/lib/bricklink'
 import { prisma } from '@/lib/prisma'
 
@@ -6,6 +7,10 @@ export async function GET(
   _req: NextRequest,
   { params }: { params: Promise<{ type: string; no: string }> }
 ) {
+  // Signed-in users only, so outsiders can't spend the daily BrickLink call limit
+  const userId = await requireUserId()
+  if (userId instanceof Response) return userId
+
   const { type, no } = await params
 
   const itemType = type.toUpperCase()

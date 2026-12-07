@@ -2,11 +2,15 @@ import { NextRequest } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getItem } from '@/lib/bricklink'
 import { ensureFreshPrices } from '@/lib/refresh'
+import { requireUserId } from '@/lib/session'
 
 export const dynamic = 'force-dynamic'
 
 export async function GET() {
-  const items = await prisma.wishlistItem.findMany({ orderBy: { createdAt: 'desc' } })
+  const userId = await requireUserId()
+  if (userId instanceof Response) return userId
+
+  const items = await prisma.wishlistItem.findMany({ where: { userId }, orderBy: { createdAt: 'desc' } })
 
   const enriched = await Promise.all(
     items.map(async (item) => {
@@ -27,6 +31,9 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
+  const userId = await requireUserId()
+  if (userId instanceof Response) return userId
+
   const { itemNo: rawNo, itemType: rawType, condition: rawCondition, maxPrice } = await req.json()
   if (!rawNo?.trim() || !rawType || !rawCondition) {
     return Response.json({ error: 'Item ID, type, and condition are required' }, { status: 400 })
@@ -35,9 +42,7 @@ export async function POST(req: NextRequest) {
   const itemType = String(rawType).toUpperCase()
   const condition = String(rawCondition).toUpperCase()
 
-  const existing = await prisma.wishlistItem.findUnique({
-    where: { itemNo_itemType_condition: { itemNo, itemType, condition } },
-  })
+  const existing = await prisma.wishlistItem.findFirst({ where: { userId, itemNo, itemType, condition } })
   if (existing) {
     return Response.json({ error: 'That item is already on your wish list' }, { status: 409 })
   }
@@ -62,7 +67,7 @@ export async function POST(req: NextRequest) {
   }
 
   const item = await prisma.wishlistItem.create({
-    data: { itemNo, itemType, condition, maxPrice: maxPrice ? Number(maxPrice) : null },
+    data: { userId, itemNo, itemType, condition, maxPrice: maxPrice ? Number(maxPrice) : null },
   })
   await ensureFreshPrices(itemNo, itemType) // price + retirement status right away
   return Response.json(item, { status: 201 })

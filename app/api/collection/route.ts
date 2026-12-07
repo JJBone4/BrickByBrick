@@ -3,9 +3,14 @@ import { prisma } from '@/lib/prisma'
 import { normalizeTags } from '@/lib/conditionTags'
 import { ensureFreshPrices } from '@/lib/refresh'
 import { sameRowWhere } from '@/lib/merge'
+import { requireUserId } from '@/lib/session'
 
 export async function GET() {
+  const userId = await requireUserId()
+  if (userId instanceof Response) return userId
+
   const items = await prisma.collectionItem.findMany({
+    where: { userId },
     orderBy: { createdAt: 'desc' },
   })
 
@@ -29,6 +34,9 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
+  const userId = await requireUserId()
+  if (userId instanceof Response) return userId
+
   const body = await req.json()
   const { itemNo, itemType, name, condition, quantity, purchasePrice, purchaseDate, conditionTags } = body
 
@@ -37,6 +45,7 @@ export async function POST(req: NextRequest) {
   }
 
   const data = {
+    userId,
     itemNo: itemNo.trim().toUpperCase(),
     itemType: itemType.toUpperCase(),
     name: typeof name === 'string' && name.trim() ? name.trim() : null,
