@@ -57,13 +57,17 @@ export default function AddItemDrawer({ open, onClose, onAdded, item }: Props) {
     setPreviewError('')
     try {
       const res = await fetch(`/api/bricklink/item/${itemType}/${no}`)
-      if (!res.ok) throw new Error('Item not found')
+      if (!res.ok) {
+        // Lookup limit (429) or daily BrickLink limit (503): say so instead of "not found"
+        const d = await res.json().catch(() => ({}))
+        throw new Error(res.status === 429 || res.status === 503 ? d.error : 'Could not find item on BrickLink')
+      }
       const data = await res.json()
       setPreview(data)
       if (!nameEdited) setName(formatItemName(data.name))
-    } catch {
+    } catch (err) {
       setPreview(null)
-      setPreviewError('Could not find item on BrickLink')
+      setPreviewError(err instanceof Error && err.message ? err.message : 'Could not find item on BrickLink')
     } finally {
       setPreviewLoading(false)
     }

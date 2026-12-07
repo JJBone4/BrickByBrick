@@ -3,6 +3,8 @@ import { prisma } from '@/lib/prisma'
 import { getItem } from '@/lib/bricklink'
 import { ensureFreshPrices } from '@/lib/refresh'
 import { requireUserId } from '@/lib/session'
+import { rateLimit, budgetResponse } from '@/lib/rate-limit'
+import { BudgetExceededError } from '@/lib/budget'
 
 export const dynamic = 'force-dynamic'
 
@@ -46,6 +48,8 @@ export async function POST(req: NextRequest) {
   if (existing) {
     return Response.json({ error: 'That item is already on your wish list' }, { status: 409 })
   }
+  const limited = await rateLimit(userId, 'add')
+  if (limited) return limited
 
   // Make sure it exists on BrickLink, and cache its name/image for display
   try {
@@ -62,7 +66,8 @@ export async function POST(req: NextRequest) {
       create: { itemNo, itemType, ...meta },
       update: meta,
     })
-  } catch {
+  } catch (err) {
+    if (err instanceof BudgetExceededError) return budgetResponse(err)
     return Response.json({ error: `Couldn't find ${itemNo} on BrickLink` }, { status: 404 })
   }
 

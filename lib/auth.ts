@@ -26,6 +26,9 @@ export const auth = betterAuth({
       )
     },
   },
+  // Limits sign-in/sign-up attempts (on in production). Kept in the database because
+  // in-memory counts reset whenever a serverless instance restarts.
+  rateLimit: { storage: 'database' },
   user: {
     // Needs the current password; deleting the user also deletes their collection and wish list (cascade)
     deleteUser: { enabled: true },

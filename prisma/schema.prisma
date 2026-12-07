@@ -161,3 +161,33 @@ model WishlistItem {
 
   @@unique([userId, itemNo, itemType, condition])
 }
+
+// --- Rate limiting ---
+
+// Calls made to an outside API (BrickLink, Brickset) per UTC day, shared by every user
+model ApiUsage {
+  service String
+  day     String // YYYY-MM-DD in UTC, matching when the providers reset their limits
+  calls   Int    @default(0)
+
+  @@id([service, day])
+}
+
+// Per-user request counts in fixed time windows; key is "<action>:<userId>:<window start>"
+model UserRateLimit {
+  key       String   @id
+  count     Int      @default(0)
+  expiresAt DateTime
+
+  @@index([expiresAt])
+}
+
+// Better Auth's own limits on sign-in/sign-up attempts (stored here so they survive serverless restarts)
+model RateLimit {
+  id          String @id
+  key         String @unique
+  count       Int
+  lastRequest BigInt
+
+  @@map("rateLimit")
+}

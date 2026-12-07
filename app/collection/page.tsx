@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
-import { Plus, RefreshCw, ArrowUp, ArrowDown, CheckCircle2, Search, X } from 'lucide-react'
+import { Plus, RefreshCw, ArrowUp, ArrowDown, CheckCircle2, AlertTriangle, Search, X } from 'lucide-react'
 import CollectionTable from '@/components/CollectionTable'
 import AddItemDrawer from '@/components/AddItemDrawer'
 import { CollectionEntry } from '@/lib/types'
@@ -43,13 +43,14 @@ export default function CollectionPage() {
   const [statusFilter, setStatusFilter] = useState('')
   const [sortKey, setSortKey] = useState<SortKey>('added')
   const [sortAsc, setSortAsc] = useState(false)
-  const [toast, setToast] = useState<string | null>(null)
+  const [toast, setToast] = useState<{ message: string; warning: boolean } | null>(null)
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  function showToast(message: string) {
-    setToast(message)
+  function showToast(message: string, warning = false) {
+    setToast({ message, warning })
     if (toastTimer.current) clearTimeout(toastTimer.current)
-    toastTimer.current = setTimeout(() => setToast(null), 4000)
+    // Warnings usually say when to try again, so leave them up longer
+    toastTimer.current = setTimeout(() => setToast(null), warning ? 8000 : 4000)
   }
 
   // `silent` reloads without swapping the table for the loading state
@@ -83,8 +84,20 @@ export default function CollectionPage() {
   async function handleRefresh() {
     setRefreshing(true)
     try {
-      await fetch('/api/refresh?force=1')
-      await fetchItems()
+      const res = await fetch('/api/refresh?force=1')
+      const result = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        showToast(result.error || `Refresh failed (server error ${res.status})`, true)
+        return
+      }
+      const fresh = result.alreadyFresh ? `, ${result.alreadyFresh} already up to date` : ''
+      showToast(
+        result.paused
+          ? `Updated ${result.refreshed} items before the daily BrickLink limit was reached. The rest update after midnight UTC.`
+          : `Updated ${result.refreshed} items${fresh}`,
+        result.paused
+      )
+      await fetchItems(true)
     } finally {
       setRefreshing(false)
     }
@@ -308,8 +321,12 @@ export default function CollectionPage() {
           role="status"
           className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 px-4 py-2.5 rounded-lg bg-gray-800 border border-gray-700 shadow-xl text-sm text-white"
         >
-          <CheckCircle2 size={16} className="text-green-400 shrink-0" />
-          {toast}
+          {toast.warning ? (
+            <AlertTriangle size={16} className="text-yellow-400 shrink-0" />
+          ) : (
+            <CheckCircle2 size={16} className="text-green-400 shrink-0" />
+          )}
+          {toast.message}
         </div>
       )}
     </div>

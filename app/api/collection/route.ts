@@ -4,6 +4,7 @@ import { normalizeTags } from '@/lib/conditionTags'
 import { ensureFreshPrices } from '@/lib/refresh'
 import { sameRowWhere } from '@/lib/merge'
 import { requireUserId } from '@/lib/session'
+import { rateLimit } from '@/lib/rate-limit'
 
 export async function GET() {
   const userId = await requireUserId()
@@ -43,6 +44,8 @@ export async function POST(req: NextRequest) {
   if (!itemNo || !itemType || !condition) {
     return Response.json({ error: 'itemNo, itemType, and condition are required' }, { status: 400 })
   }
+  const limited = await rateLimit(userId, 'add')
+  if (limited) return limited
 
   const data = {
     userId,

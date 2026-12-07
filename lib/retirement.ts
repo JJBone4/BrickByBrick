@@ -1,5 +1,6 @@
 import { prisma } from './prisma'
 import { getSupersetSets, getItem } from './bricklink'
+import { spendCall, BudgetExceededError } from './budget'
 
 // Retired/Active status: an item is Active if any set it came in is still on sale, Retired once
 // every one of those sets has retired. Set membership comes from BrickLink; retirement dates come
@@ -39,6 +40,7 @@ async function fetchBricksetSets(setNumbers: string[], apiKey: string): Promise<
   // too long and Brickset answers 404 with an empty body. Each call counts toward the daily limit.
   for (let i = 0; i < setNumbers.length; i += 400) {
     const batch = setNumbers.slice(i, i + 400)
+    await spendCall('brickset')
     const res = await fetch(BRICKSET_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -87,6 +89,7 @@ export async function updateRetirement(items: { itemNo: string; itemType: string
     try {
       setsByItem.set(`${item.itemNo}|${item.itemType}`, await getSupersetSets(item.itemType, item.itemNo))
     } catch (err) {
+      if (err instanceof BudgetExceededError) break // finish the items we have sets for; the rest wait a day
       errors.push(`${item.itemNo}: ${err}`)
     }
   }

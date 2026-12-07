@@ -1,5 +1,7 @@
 import { NextRequest } from 'next/server'
 import { requireUserId } from '@/lib/session'
+import { rateLimit, budgetResponse } from '@/lib/rate-limit'
+import { BudgetExceededError } from '@/lib/budget'
 import { getItem, BricklinkItemType } from '@/lib/bricklink'
 import { prisma } from '@/lib/prisma'
 
@@ -24,6 +26,10 @@ export async function GET(
     return Response.json(cached)
   }
 
+  // Only lookups that reach BrickLink count toward the user's limit
+  const limited = await rateLimit(userId, 'lookup')
+  if (limited) return limited
+
   try {
     const item = await getItem(itemType as BricklinkItemType, no)
     const upserted = await prisma.cachedItem.upsert({
@@ -47,6 +53,7 @@ export async function GET(
     })
     return Response.json(upserted)
   } catch (err) {
+    if (err instanceof BudgetExceededError) return budgetResponse(err)
     return Response.json({ error: String(err) }, { status: 502 })
   }
 }
