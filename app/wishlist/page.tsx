@@ -11,7 +11,7 @@ import ImageLightbox from '@/components/ImageLightbox'
 const ID_PLACEHOLDER: Record<string, string> = {
   MINIFIG: 'e.g. SW0038',
   BIGFIG: 'e.g. SW0071 or 11323pb01c01',
-  SET: 'e.g. 75192-1',
+  SET: 'e.g. 75192',
   ITEM: 'Any BrickLink no., e.g. 853967',
 }
 
@@ -140,8 +140,8 @@ export default function WishlistPage() {
         <div>
           <label className="block text-xs font-medium text-gray-400 mb-1">Condition wanted</label>
           <select value={condition} onChange={(e) => setCondition(e.target.value)} className={inputClass}>
-            <option value="U">Used</option>
-            <option value="N">New</option>
+            <option value="U">{itemType === 'SET' ? 'Used (opened)' : 'Used'}</option>
+            <option value="N">{itemType === 'SET' ? 'New (sealed)' : 'New'}</option>
           </select>
         </div>
         <div className="w-32">

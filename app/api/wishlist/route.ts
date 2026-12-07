@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server'
 import { prisma } from '@/lib/prisma'
-import { getItem } from '@/lib/bricklink'
+import { cacheCatalogItem } from '@/lib/catalog'
+import { normalizeItemNo } from '@/lib/itemTypes'
 import { ensureFreshPrices } from '@/lib/refresh'
 import { requireUserId } from '@/lib/session'
 import { rateLimit, budgetResponse } from '@/lib/rate-limit'
@@ -40,8 +41,8 @@ export async function POST(req: NextRequest) {
   if (!rawNo?.trim() || !rawType || !rawCondition) {
     return Response.json({ error: 'Item ID, type, and condition are required' }, { status: 400 })
   }
-  const itemNo = String(rawNo).trim().toUpperCase()
   const itemType = String(rawType).toUpperCase()
+  const itemNo = normalizeItemNo(itemType, String(rawNo))
   const condition = String(rawCondition).toUpperCase()
 
   const existing = await prisma.wishlistItem.findFirst({ where: { userId, itemNo, itemType, condition } })
@@ -53,19 +54,7 @@ export async function POST(req: NextRequest) {
 
   // Make sure it exists on BrickLink, and cache its name/image for display
   try {
-    const bl = await getItem(itemType, itemNo)
-    const meta = {
-      name: bl.name,
-      imageUrl: bl.thumbnail_url || bl.image_url || null,
-      categoryName: String(bl.category_id),
-      bricklinkType: bl.type,
-      lastFetched: new Date(),
-    }
-    await prisma.cachedItem.upsert({
-      where: { itemNo_itemType: { itemNo, itemType } },
-      create: { itemNo, itemType, ...meta },
-      update: meta,
-    })
+    await cacheCatalogItem(itemType, itemNo)
   } catch (err) {
     if (err instanceof BudgetExceededError) return budgetResponse(err)
     return Response.json({ error: `Couldn't find ${itemNo} on BrickLink` }, { status: 404 })

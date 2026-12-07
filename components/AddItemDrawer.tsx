@@ -5,12 +5,12 @@ import { X, Check, Image as ImageIcon } from 'lucide-react'
 import { CachedItemData, CollectionEntry } from '@/lib/types'
 import { formatItemName, decodeEntities, bricklinkUrl, displayName } from '@/lib/formatName'
 import { tagGroups, toggleTag as toggleTagIn } from '@/lib/conditionTags'
-import { ITEM_TYPES, typeLabel } from '@/lib/itemTypes'
+import { ITEM_TYPES, typeLabel, normalizeItemNo } from '@/lib/itemTypes'
 
 const ID_PLACEHOLDER: Record<string, string> = {
   MINIFIG: 'e.g. SW0038',
   BIGFIG: 'e.g. SW0071 or 11323pb01c01',
-  SET: 'e.g. 75192-1',
+  SET: 'e.g. 75192',
   ITEM: 'Any BrickLink no., e.g. 853967',
 }
 
@@ -23,10 +23,14 @@ interface Props {
   item?: CollectionEntry | null
 }
 
-const CONDITIONS = [
-  { value: 'N', label: 'New' },
-  { value: 'U', label: 'Used' },
-]
+// Sets are priced by BrickLink as new (sealed) or used (opened), so say so for sets
+function conditionOptions(itemType: string) {
+  const isSet = itemType === 'SET'
+  return [
+    { value: 'N', label: isSet ? 'New (sealed)' : 'New' },
+    { value: 'U', label: isSet ? 'Used (opened)' : 'Used' },
+  ]
+}
 
 export default function AddItemDrawer({ open, onClose, onAdded, item }: Props) {
   const isEdit = !!item
@@ -48,7 +52,7 @@ export default function AddItemDrawer({ open, onClose, onAdded, item }: Props) {
   const [error, setError] = useState('')
 
   const fetchPreview = useCallback(async () => {
-    const no = itemNo.trim().toUpperCase()
+    const no = normalizeItemNo(itemType, itemNo)
     if (!no) {
       setPreview(null)
       return
@@ -90,7 +94,7 @@ export default function AddItemDrawer({ open, onClose, onAdded, item }: Props) {
   }
 
   // The BrickLink name for the typed ID, once it's known
-  const typedId = itemNo.trim().toUpperCase()
+  const typedId = itemNo.trim() ? normalizeItemNo(itemType, itemNo) : ''
   const previewMatches = !!preview && preview.itemNo.toUpperCase() === typedId && preview.itemType === itemType
   const bricklinkName = previewMatches
     ? formatItemName(preview.name)
@@ -129,7 +133,7 @@ export default function AddItemDrawer({ open, onClose, onAdded, item }: Props) {
         method: isEdit ? 'PATCH' : 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          itemNo: itemNo.trim().toUpperCase(),
+          itemNo: normalizeItemNo(itemType, itemNo),
           itemType,
           // Only store a name that differs from BrickLink's, so untouched rows keep following it
           name: name.trim() && name.trim() !== bricklinkName ? name.trim() : null,
@@ -320,7 +324,7 @@ export default function AddItemDrawer({ open, onClose, onAdded, item }: Props) {
                 onChange={(e) => setCondition(e.target.value)}
                 className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-yellow-400"
               >
-                {CONDITIONS.map((c) => (
+                {conditionOptions(itemType).map((c) => (
                   <option key={c.value} value={c.value}>{c.label}</option>
                 ))}
               </select>

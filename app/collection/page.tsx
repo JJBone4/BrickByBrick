@@ -1,7 +1,8 @@
 'use client'
 
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
-import { Plus, RefreshCw, ArrowUp, ArrowDown, CheckCircle2, AlertTriangle, Search, X } from 'lucide-react'
+import { Plus, Upload, RefreshCw, ArrowUp, ArrowDown, CheckCircle2, AlertTriangle, Search, X } from 'lucide-react'
+import Link from 'next/link'
 import CollectionTable from '@/components/CollectionTable'
 import AddItemDrawer from '@/components/AddItemDrawer'
 import { CollectionEntry } from '@/lib/types'
@@ -194,6 +195,13 @@ export default function CollectionPage() {
             <RefreshCw size={14} className={refreshing ? 'animate-spin' : ''} />
             {refreshing ? 'Refreshing...' : 'Refresh Prices'}
           </button>
+          <Link
+            href="/import"
+            className="flex items-center gap-2 px-3 py-2 rounded-lg border border-gray-700 text-gray-400 hover:text-white hover:border-gray-600 text-sm transition-colors"
+          >
+            <Upload size={14} />
+            Import
+          </Link>
           <button
             onClick={() => setDrawerOpen(true)}
             className="flex items-center gap-2 px-4 py-2 rounded-lg bg-yellow-400 text-gray-900 text-sm font-semibold hover:bg-yellow-300 transition-colors"

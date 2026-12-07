@@ -2,6 +2,7 @@ import { prisma } from './prisma'
 import { getPriceGuide, BricklinkItemType, BricklinkCondition } from './bricklink'
 import { updateRetirement } from './retirement'
 import { BudgetExceededError } from './budget'
+import { cacheCatalogItem } from './catalog'
 
 const CONDITIONS: BricklinkCondition[] = ['N', 'U']
 // Prices fetched more recently than this are reused instead of calling BrickLink again
@@ -116,12 +117,28 @@ export async function refreshPrices(userId?: string): Promise<RefreshResult> {
   }
   const stale = items.filter((i) => (freshConditions.get(`${i.itemNo}|${i.itemType}`) ?? 0) < CONDITIONS.length)
 
+  // Items with no catalog data yet (e.g. imported while lookups were paused) get their name and image too
+  const known = await prisma.cachedItem.findMany({
+    where: { itemNo: { in: stale.map((i) => i.itemNo) } },
+    select: { itemNo: true, itemType: true },
+  })
+  const hasCatalog = new Set(known.map((k) => `${k.itemNo}|${k.itemType}`))
+
   let refreshed = 0
   let paused = false
   const errors: string[] = []
 
   for (const item of stale) {
     try {
+      if (!hasCatalog.has(`${item.itemNo}|${item.itemType}`)) {
+        try {
+          await cacheCatalogItem(item.itemType, item.itemNo)
+        } catch (err) {
+          if (err instanceof BudgetExceededError) throw err
+          errors.push(`${item.itemNo} (${item.itemType}): not found on BrickLink`)
+          continue // no point asking for prices of an unknown ID
+        }
+      }
       const itemErrors = await syncItemPrices(item.itemNo, item.itemType)
       if (itemErrors.length === 0) refreshed++
       errors.push(...itemErrors)

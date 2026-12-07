@@ -4,6 +4,7 @@ import { ensureFreshPrices } from '@/lib/refresh'
 import { normalizeTags } from '@/lib/conditionTags'
 import { sameRowWhere } from '@/lib/merge'
 import { requireUserId } from '@/lib/session'
+import { normalizeItemNo } from '@/lib/itemTypes'
 
 export async function GET(
   _req: NextRequest,
@@ -44,7 +45,8 @@ export async function PATCH(
 
   const { id } = await params
   // Someone else's item looks the same as a missing one
-  if (!(await prisma.collectionItem.findFirst({ where: { id, userId }, select: { id: true } }))) {
+  const current = await prisma.collectionItem.findFirst({ where: { id, userId }, select: { itemType: true } })
+  if (!current) {
     return Response.json({ error: 'Item not found' }, { status: 404 })
   }
   const body = await req.json()
@@ -59,7 +61,7 @@ export async function PATCH(
   const updated = await prisma.collectionItem.update({
     where: { id },
     data: {
-      ...(itemNo !== undefined && { itemNo: String(itemNo).trim().toUpperCase() }),
+      ...(itemNo !== undefined && { itemNo: normalizeItemNo(String(itemType ?? current.itemType), String(itemNo)) }),
       ...(itemType !== undefined && { itemType: String(itemType).toUpperCase() }),
       ...(name !== undefined && { name: name ? String(name).trim() || null : null }),
       ...(condition !== undefined && { condition: String(condition).toUpperCase() }),

@@ -5,6 +5,7 @@ import { ensureFreshPrices } from '@/lib/refresh'
 import { sameRowWhere } from '@/lib/merge'
 import { requireUserId } from '@/lib/session'
 import { rateLimit } from '@/lib/rate-limit'
+import { normalizeItemNo } from '@/lib/itemTypes'
 
 export async function GET() {
   const userId = await requireUserId()
@@ -49,7 +50,7 @@ export async function POST(req: NextRequest) {
 
   const data = {
     userId,
-    itemNo: itemNo.trim().toUpperCase(),
+    itemNo: normalizeItemNo(itemType, itemNo),
     itemType: itemType.toUpperCase(),
     name: typeof name === 'string' && name.trim() ? name.trim() : null,
     condition: condition.toUpperCase(),

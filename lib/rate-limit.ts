@@ -6,6 +6,9 @@ export const LIMITS = {
   lookup: { max: 60, windowSeconds: 60 * 60, label: '60 item lookups per hour' }, // add form looks IDs up as you type
   add: { max: 200, windowSeconds: 24 * 60 * 60, label: '200 items added per day' }, // collection + wish list together
   refresh: { max: 1, windowSeconds: 15 * 60, label: 'one price refresh every 15 minutes' },
+  import: { max: 5, windowSeconds: 24 * 60 * 60, label: '5 CSV imports per day' },
+  // Catalog + price lookups for imported items, counted per item
+  importLookup: { max: 600, windowSeconds: 24 * 60 * 60, label: '600 imported items looked up per day' },
 } as const
 
 function waitText(seconds: number): string {
