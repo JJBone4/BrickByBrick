@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { Geist } from 'next/font/google'
 import './globals.css'
 import NavTabs from '@/components/NavTabs'
+import UserMenu from '@/components/UserMenu'
 
 const geist = Geist({ subsets: ['latin'], variable: '--font-geist-sans' })
 
@@ -20,6 +21,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <span className="text-xl font-bold tracking-tight text-white">BrickByBrick</span>
           </div>
           <NavTabs />
+          <UserMenu />
         </header>
         <main className="flex-1 overflow-auto">{children}</main>
       </body>

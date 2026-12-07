@@ -3,13 +3,18 @@ import { prisma } from '@/lib/prisma'
 import { ensureFreshPrices } from '@/lib/refresh'
 import { normalizeTags } from '@/lib/conditionTags'
 import { sameRowWhere } from '@/lib/merge'
+import { requireUserId } from '@/lib/session'
+import { normalizeItemNo } from '@/lib/itemTypes'
 
 export async function GET(
   _req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const userId = await requireUserId()
+  if (userId instanceof Response) return userId
+
   const { id } = await params
-  const item = await prisma.collectionItem.findUnique({ where: { id } })
+  const item = await prisma.collectionItem.findFirst({ where: { id, userId } })
   if (!item) return Response.json({ error: 'Item not found' }, { status: 404 })
 
   const { itemNo, itemType } = item
@@ -35,7 +40,15 @@ export async function PATCH(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const userId = await requireUserId()
+  if (userId instanceof Response) return userId
+
   const { id } = await params
+  // Someone else's item looks the same as a missing one
+  const current = await prisma.collectionItem.findFirst({ where: { id, userId }, select: { itemType: true } })
+  if (!current) {
+    return Response.json({ error: 'Item not found' }, { status: 404 })
+  }
   const body = await req.json()
   const { itemNo, itemType, name, condition, quantity, notes, conditionTags, purchasePrice, purchaseDate } = body
 
@@ -48,7 +61,7 @@ export async function PATCH(
   const updated = await prisma.collectionItem.update({
     where: { id },
     data: {
-      ...(itemNo !== undefined && { itemNo: String(itemNo).trim().toUpperCase() }),
+      ...(itemNo !== undefined && { itemNo: normalizeItemNo(String(itemType ?? current.itemType), String(itemNo)) }),
       ...(itemType !== undefined && { itemType: String(itemType).toUpperCase() }),
       ...(name !== undefined && { name: name ? String(name).trim() || null : null }),
       ...(condition !== undefined && { condition: String(condition).toUpperCase() }),
@@ -92,7 +105,11 @@ export async function DELETE(
   _req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const userId = await requireUserId()
+  if (userId instanceof Response) return userId
+
   const { id } = await params
-  await prisma.collectionItem.delete({ where: { id } })
+  const { count } = await prisma.collectionItem.deleteMany({ where: { id, userId } })
+  if (count === 0) return Response.json({ error: 'Item not found' }, { status: 404 })
   return new Response(null, { status: 204 })
 }

@@ -9,8 +9,12 @@ const tabs = [
   { href: '/wishlist', label: 'Wish List' },
 ]
 
+// Sign-in and password pages show only the logo
+const AUTH_PAGES = ['/sign-in', '/sign-up', '/forgot-password', '/reset-password']
+
 export default function NavTabs() {
   const pathname = usePathname()
+  if (AUTH_PAGES.some((p) => pathname.startsWith(p))) return null
 
   return (
     <nav className="flex gap-1 ml-4">

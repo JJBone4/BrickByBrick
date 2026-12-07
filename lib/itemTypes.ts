@@ -53,6 +53,15 @@ export function bricklinkCandidates(itemType: string, itemNo: string, resolved?:
   return [first, ...ALL_CATALOGS.filter((c) => c !== first)]
 }
 
+/**
+ * Canonical form of a typed ID: trimmed and upper-cased, and a bare set number gets BrickLink's
+ * "-1" variant suffix ("75192" -> "75192-1"), since that's how nearly every set is catalogued.
+ */
+export function normalizeItemNo(itemType: string, itemNo: string): string {
+  const no = itemNo.trim().toUpperCase()
+  return info(itemType).value === 'SET' && /^\d+$/.test(no) ? `${no}-1` : no
+}
+
 /** Best-guess catalog for an ID (exact for every type but an unresolved ITEM) */
 export function toBricklinkType(itemType: string, itemNo: string, resolved?: string | null): BricklinkType {
   return bricklinkCandidates(itemType, itemNo, resolved)[0]

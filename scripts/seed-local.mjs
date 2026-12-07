@@ -1,6 +1,8 @@
+import { readdirSync, readFileSync } from 'node:fs'
 import { PGlite } from '@electric-sql/pglite'
+import { pg_trgm } from '@electric-sql/pglite/contrib/pg_trgm'
 
-const db = new PGlite('./local.db')
+const db = new PGlite('./local.db', { extensions: { pg_trgm } })
 
 await db.exec(`
   CREATE TABLE IF NOT EXISTS "CollectionItem" (
@@ -87,6 +89,21 @@ await db.exec(`
   CREATE INDEX IF NOT EXISTS "PriceSnapshot_idx"
     ON "PriceSnapshot"("itemNo", "itemType", "condition", "capturedAt");
 `)
+
+// Everything above matches the 0_init migration. Later schema changes live in prisma/migrations,
+// so apply any of those this database hasn't had yet, in order.
+await db.exec(`CREATE TABLE IF NOT EXISTS "_local_migrations" ("name" TEXT PRIMARY KEY)`)
+const applied = new Set((await db.query(`SELECT "name" FROM "_local_migrations"`)).rows.map((r) => r.name))
+const migrationsDir = new URL('../prisma/migrations/', import.meta.url)
+const pending = readdirSync(migrationsDir, { withFileTypes: true })
+  .filter((d) => d.isDirectory() && d.name !== '0_init' && !applied.has(d.name))
+  .map((d) => d.name)
+  .sort()
+for (const name of pending) {
+  await db.exec(readFileSync(new URL(`${name}/migration.sql`, migrationsDir), 'utf8'))
+  await db.query(`INSERT INTO "_local_migrations" ("name") VALUES ($1)`, [name])
+  console.log(`Applied migration ${name}`)
+}
 
 await db.close()
 console.log('Local database created at ./local.db')

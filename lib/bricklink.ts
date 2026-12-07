@@ -2,6 +2,7 @@ import OAuth from 'oauth-1.0a'
 import crypto from 'crypto'
 import { bricklinkCandidates, BricklinkType } from './itemTypes'
 import { prisma } from './prisma'
+import { spendCall } from './budget'
 
 const BASE_URL = 'https://api.bricklink.com/api/store/v1'
 
@@ -32,6 +33,7 @@ async function bricklinkFetch(path: string): Promise<any> {
     secret: process.env.BRICKLINK_TOKEN_SECRET!,
   }
 
+  await spendCall('bricklink')
   const requestData = { url, method: 'GET' }
   const authHeader = oauth.toHeader(oauth.authorize(requestData, token))
 

@@ -70,7 +70,7 @@ export default function CollectionTable({ items, onRefresh, onSaved }: Props) {
       <div className="text-center py-20 text-gray-500">
         <div className="text-4xl mb-3">🧱</div>
         <p className="text-lg font-medium text-gray-400">No items yet</p>
-        <p className="text-sm mt-1">Click &ldquo;Add Item&rdquo; to start tracking your collection</p>
+        <p className="text-sm mt-1">Click &ldquo;Add Item&rdquo;, or &ldquo;Import&rdquo; to bring in a spreadsheet</p>
       </div>
     )
   }

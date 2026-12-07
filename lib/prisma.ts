@@ -13,7 +13,8 @@ function createPrismaClient() {
     // Local dev: PGlite (in-process WASM PostgreSQL, no server needed)
     const { PGlite } = require('@electric-sql/pglite')
     const { PrismaPg } = require('@prisma/adapter-pg-worker')
-    const db = new PGlite('./local.db')
+    const { pg_trgm } = require('@electric-sql/pglite/contrib/pg_trgm')
+    const db = new PGlite('./local.db', { extensions: { pg_trgm } })
     const adapter = new PrismaPg(db)
     return new PrismaClient({ adapter } as any)
   }

@@ -3,9 +3,16 @@ import { prisma } from '@/lib/prisma'
 import { normalizeTags } from '@/lib/conditionTags'
 import { ensureFreshPrices } from '@/lib/refresh'
 import { sameRowWhere } from '@/lib/merge'
+import { requireUserId } from '@/lib/session'
+import { rateLimit } from '@/lib/rate-limit'
+import { normalizeItemNo } from '@/lib/itemTypes'
 
 export async function GET() {
+  const userId = await requireUserId()
+  if (userId instanceof Response) return userId
+
   const items = await prisma.collectionItem.findMany({
+    where: { userId },
     orderBy: { createdAt: 'desc' },
   })
 
@@ -29,15 +36,21 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
+  const userId = await requireUserId()
+  if (userId instanceof Response) return userId
+
   const body = await req.json()
   const { itemNo, itemType, name, condition, quantity, purchasePrice, purchaseDate, conditionTags } = body
 
   if (!itemNo || !itemType || !condition) {
     return Response.json({ error: 'itemNo, itemType, and condition are required' }, { status: 400 })
   }
+  const limited = await rateLimit(userId, 'add')
+  if (limited) return limited
 
   const data = {
-    itemNo: itemNo.trim().toUpperCase(),
+    userId,
+    itemNo: normalizeItemNo(itemType, itemNo),
     itemType: itemType.toUpperCase(),
     name: typeof name === 'string' && name.trim() ? name.trim() : null,
     condition: condition.toUpperCase(),
