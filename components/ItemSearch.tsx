@@ -77,14 +77,18 @@ interface InputProps {
   onPick: (match: CatalogMatch) => void
   placeholder?: string
   className?: string
+  /** Say so in the dropdown when a name search finds nothing (for forms with no other status area) */
+  showEmpty?: boolean
 }
 
 /** Text input with a dropdown of matches; arrow keys and Enter pick, Escape closes. */
-export function ItemSearchInput({ id, search, value, onChange, onPick, placeholder, className }: InputProps) {
+export function ItemSearchInput({ id, search, value, onChange, onPick, placeholder, className, showEmpty }: InputProps) {
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(-1)
   const { matches } = search
   const showList = open && matches.length > 0
+  const q = value.trim()
+  const showNone = !!showEmpty && open && !search.searching && matches.length === 0 && q.length >= 2 && !looksLikeId(q) && search.searchedFor === q
 
   function pick(m: CatalogMatch) {
     setOpen(false)
@@ -119,6 +123,11 @@ export function ItemSearchInput({ id, search, value, onChange, onPick, placehold
         aria-autocomplete="list"
         className={className}
       />
+      {showNone && (
+        <div className="absolute z-20 left-0 right-0 mt-1 rounded-lg border border-gray-700 bg-gray-800 px-3 py-2 text-sm text-gray-400 shadow-xl">
+          No matches by that name. Try a different spelling or the BrickLink ID.
+        </div>
+      )}
       {showList && (
         <ul
           id={`${id}-matches`}

@@ -151,6 +151,7 @@ export default function WishlistPage() {
             onPick={pickMatch}
             placeholder={SEARCH_PLACEHOLDER[itemType]}
             className={`w-full ${inputClass}`}
+            showEmpty
           />
         </div>
         <div>
